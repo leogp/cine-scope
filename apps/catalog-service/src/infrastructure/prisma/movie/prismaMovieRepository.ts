@@ -92,7 +92,7 @@ export class PrismaMovieRepository implements MovieRepository {
   }
 
   /** The join tables cascade on delete, so no manual cleanup is needed. */
-  async delete(id: string): Promise<void> {
-    await this.prisma.movie.delete({ where: { id } })
+  async delete(movie: Movie): Promise<void> {
+    await this.prisma.movie.delete({ where: { id: movie.id } })
   }
 }

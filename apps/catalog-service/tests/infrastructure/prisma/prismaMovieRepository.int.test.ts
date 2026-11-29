@@ -232,7 +232,7 @@ describe('PrismaMovieRepository', () => {
     const movie = buildMovie({ genres: [genre] })
     await movieRepository.save(movie)
 
-    await movieRepository.delete(movie.id)
+    await movieRepository.delete(movie)
 
     expect(await movieRepository.findById(movie.id)).toBeNull()
     expect(await prisma.movieGenre.count()).toBe(0)

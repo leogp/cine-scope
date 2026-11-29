@@ -1,6 +1,11 @@
 import { Movie, MovieProps, UpdateMovieProps } from '@catalog/domain/entities/movie'
+import { MovieCreated } from '@catalog/domain/events/movieCreated'
+import { MovieDeleted } from '@catalog/domain/events/movieDeleted'
+import { MovieUpdated } from '@catalog/domain/events/movieUpdated'
 import { Duration } from '@catalog/domain/value-objects/duration'
+import { GenreName } from '@catalog/domain/value-objects/genreName'
 import { LanguageCode } from '@catalog/domain/value-objects/languageCode'
+import { PersonName } from '@catalog/domain/value-objects/personName'
 import { Title } from '@catalog/domain/value-objects/title'
 import { buildCompany, buildGenre, buildMovie, buildPerson } from '../../helpers/builders'
 
@@ -131,6 +136,140 @@ describe('Movie', () => {
       movie.update(buildReplacement())
 
       expect(movie.data.updatedAt.getTime()).toBeGreaterThan(PAST)
+    })
+  })
+
+  describe('domain events', () => {
+    it('create records one MovieCreated carrying the full snapshot', () => {
+      const genre = buildGenre({ name: new GenreName('Drama') })
+      const actor = buildPerson({ name: new PersonName('Saoirse Ronan') })
+      const director = buildPerson()
+      const company = buildCompany()
+
+      const movie = buildMovie({
+        overview: 'A coming-of-age story.',
+        releaseDate: new Date('2017-11-03T00:00:00.000Z'),
+        duration: Duration.create(94),
+        posterPath: '/lady-bird.jpg',
+        genres: [genre],
+        cast: [actor],
+        directors: [director],
+        productionCompanies: [company],
+      })
+
+      const events = movie.pullDomainEvents()
+
+      expect(events).toHaveLength(1)
+      expect(events[0]).toBeInstanceOf(MovieCreated)
+      expect(events[0].eventName).toBe('catalog.movie.created')
+      expect(events[0].aggregateId).toBe(movie.id)
+      expect(events[0].payload).toStrictEqual({
+        id: movie.id,
+        title: 'Lady Bird',
+        overview: 'A coming-of-age story.',
+        releaseDate: '2017-11-03T00:00:00.000Z',
+        duration: 94,
+        originalLanguage: 'en',
+        posterPath: '/lady-bird.jpg',
+        backdropPath: null,
+        genres: [{ id: genre.id, name: 'Drama' }],
+        cast: [{ id: actor.id, name: 'Saoirse Ronan' }],
+        directors: [{ id: director.id, name: 'Greta Gerwig' }],
+        productionCompanies: [{ id: company.id, name: 'A24' }],
+        createdAt: movie.data.createdAt.toISOString(),
+        updatedAt: movie.data.updatedAt.toISOString(),
+      })
+    })
+
+    it('restore records no event', () => {
+      expect(Movie.restore(buildProps()).pullDomainEvents()).toHaveLength(0)
+    })
+
+    it('update records one MovieUpdated carrying the full new state', () => {
+      const movie = Movie.restore(buildProps())
+      const genre = buildGenre({ name: new GenreName('Comedy') })
+
+      movie.update(
+        buildReplacement({ genres: [genre], cast: [], directors: [], productionCompanies: [] })
+      )
+
+      const events = movie.pullDomainEvents()
+
+      expect(events).toHaveLength(1)
+      expect(events[0]).toBeInstanceOf(MovieUpdated)
+      expect(events[0].eventName).toBe('catalog.movie.updated')
+      expect(events[0].aggregateId).toBe('movie-1')
+      expect(events[0].payload).toStrictEqual({
+        id: 'movie-1',
+        title: 'Little Women',
+        overview: 'Four sisters come of age.',
+        releaseDate: '2019-12-25T00:00:00.000Z',
+        duration: 135,
+        originalLanguage: 'fr',
+        posterPath: '/little-women.jpg',
+        backdropPath: '/little-women-backdrop.jpg',
+        genres: [{ id: genre.id, name: 'Comedy' }],
+        cast: [],
+        directors: [],
+        productionCompanies: [],
+        createdAt: '2020-01-01T00:00:00.000Z',
+        updatedAt: movie.data.updatedAt.toISOString(),
+      })
+      // touch() ran before the snapshot was taken.
+      expect(movie.data.updatedAt.getTime()).toBeGreaterThan(PAST)
+    })
+
+    it('update records MovieUpdated even when nothing changed', () => {
+      const movie = Movie.restore(buildProps())
+
+      movie.update(movie.data)
+
+      const events = movie.pullDomainEvents()
+      expect(events).toHaveLength(1)
+      expect(events[0]).toBeInstanceOf(MovieUpdated)
+    })
+
+    it('delete records one MovieDeleted identifying the movie', () => {
+      const movie = Movie.restore(buildProps())
+
+      movie.delete()
+
+      const events = movie.pullDomainEvents()
+      expect(events).toHaveLength(1)
+      expect(events[0]).toBeInstanceOf(MovieDeleted)
+      expect(events[0].eventName).toBe('catalog.movie.deleted')
+      expect(events[0].aggregateId).toBe('movie-1')
+      expect(events[0].payload).toStrictEqual({ id: 'movie-1' })
+    })
+
+    it('dedupes relations by id in the snapshot', () => {
+      const genre = buildGenre()
+
+      const [event] = buildMovie({ genres: [genre, genre] }).pullDomainEvents()
+
+      expect(event.payload).toMatchObject({ genres: [{ id: genre.id, name: 'Drama' }] })
+    })
+
+    it('never gives two events the same id', () => {
+      const movie = buildMovie()
+      movie.update(buildReplacement())
+      movie.update(buildReplacement())
+      movie.delete()
+
+      const ids = movie.pullDomainEvents().map((event) => event.eventId)
+
+      expect(ids).toHaveLength(4)
+      expect(new Set(ids).size).toBe(4)
+    })
+
+    it('carries only JSON-safe primitives', () => {
+      const movie = buildMovie(buildReplacement())
+      movie.update(buildReplacement())
+      movie.delete()
+
+      for (const { payload } of movie.pullDomainEvents()) {
+        expect(JSON.parse(JSON.stringify(payload))).toStrictEqual(payload)
+      }
     })
   })
 })

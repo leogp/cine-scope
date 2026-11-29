@@ -11,22 +11,26 @@ const makeSut = () => {
 }
 
 describe('DeleteMovieUseCase', () => {
-  it('deletes an existing movie', async () => {
+  it('loads the movie and deletes it through the repository', async () => {
     const { useCase, movieRepository } = makeSut()
 
     const movie = buildMovie()
     await movieRepository.save(movie)
+    const deleteSpy = jest.spyOn(movieRepository, 'delete')
 
     await useCase.execute({ id: movie.id })
 
-    expect(await movieRepository.exists(movie.id)).toBe(false)
+    expect(deleteSpy).toHaveBeenCalledWith(movie)
     expect(await movieRepository.findById(movie.id)).toBeNull()
   })
 
-  it('throws MovieNotFoundError when the movie is absent', async () => {
+  it('throws MovieNotFoundError and deletes nothing when the movie is absent', async () => {
     const { useCase, movieRepository } = makeSut()
+    await movieRepository.save(buildMovie())
+    const deleteSpy = jest.spyOn(movieRepository, 'delete')
 
     await expect(useCase.execute({ id: 'missing' })).rejects.toThrow(MovieNotFoundError)
-    expect(movieRepository.size).toBe(0)
+    expect(deleteSpy).not.toHaveBeenCalled()
+    expect(movieRepository.size).toBe(1)
   })
 })
