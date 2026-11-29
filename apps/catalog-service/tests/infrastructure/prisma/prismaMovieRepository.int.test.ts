@@ -142,16 +142,6 @@ describe('PrismaMovieRepository', () => {
     expect(await prisma.movieGenre.count()).toBe(1)
   })
 
-  it('dedupes repeated relation ids so the composite key holds', async () => {
-    const genre = buildGenre()
-    await genreRepository.save(genre)
-
-    const movie = buildMovie({ genres: [genre, genre] })
-
-    await expect(movieRepository.save(movie)).resolves.toBeUndefined()
-    expect(await prisma.movieGenre.count()).toBe(1)
-  })
-
   it('overwrites scalars on a second save without duplicating the row', async () => {
     const movie = buildMovie()
     await movieRepository.save(movie)

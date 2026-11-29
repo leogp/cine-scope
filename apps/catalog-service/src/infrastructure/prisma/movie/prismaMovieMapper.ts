@@ -46,10 +46,6 @@ export interface MovieRelationWrites {
   productionCompanies: { companyId: string }[]
 }
 
-const uniqueIds = (entities: readonly { id: string }[]): string[] => [
-  ...new Set(entities.map((entity) => entity.id)),
-]
-
 export class PrismaMovieMapper {
   static toDomain(row: MovieRow): Movie {
     return Movie.restore({
@@ -96,17 +92,16 @@ export class PrismaMovieMapper {
   }
 
   /**
-   * Join-row payloads for the four relations, deduped by id: `create` and
-   * `update` accept whatever the request supplied, and repeated ids would
-   * violate the join tables' composite primary keys.
+   * Join-row payloads for the four relations. The aggregate holds each
+   * relation once, so the rows respect the join tables' composite keys.
    */
   static toRelationWrites(movie: Movie): MovieRelationWrites {
     return {
-      genres: uniqueIds(movie.data.genres).map((genreId) => ({ genreId })),
-      cast: uniqueIds(movie.data.cast).map((personId) => ({ personId })),
-      directors: uniqueIds(movie.data.directors).map((personId) => ({ personId })),
-      productionCompanies: uniqueIds(movie.data.productionCompanies).map((companyId) => ({
-        companyId,
+      genres: movie.data.genres.map((genre) => ({ genreId: genre.id })),
+      cast: movie.data.cast.map((person) => ({ personId: person.id })),
+      directors: movie.data.directors.map((person) => ({ personId: person.id })),
+      productionCompanies: movie.data.productionCompanies.map((company) => ({
+        companyId: company.id,
       })),
     }
   }

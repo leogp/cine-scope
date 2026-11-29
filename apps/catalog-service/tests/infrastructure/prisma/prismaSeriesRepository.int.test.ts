@@ -138,16 +138,6 @@ describe('PrismaSeriesRepository', () => {
     expect(await prisma.seriesGenre.count()).toBe(1)
   })
 
-  it('dedupes repeated relation ids so the composite key holds', async () => {
-    const genre = buildGenre()
-    await genreRepository.save(genre)
-
-    const series = buildSeries({ genres: [genre, genre] })
-
-    await expect(seriesRepository.save(series)).resolves.toBeUndefined()
-    expect(await prisma.seriesGenre.count()).toBe(1)
-  })
-
   it('overwrites scalars on a second save without duplicating the row', async () => {
     const series = buildSeries()
     await seriesRepository.save(series)

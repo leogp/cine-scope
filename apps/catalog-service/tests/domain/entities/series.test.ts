@@ -1,4 +1,6 @@
 import { Series, SeriesProps, UpdateSeriesProps } from '@catalog/domain/entities/series'
+import { Genre } from '@catalog/domain/entities/genre'
+import { Person } from '@catalog/domain/entities/person'
 import { SeriesCreated } from '@catalog/domain/events/seriesCreated'
 import { SeriesDeleted } from '@catalog/domain/events/seriesDeleted'
 import { SeriesUpdated } from '@catalog/domain/events/seriesUpdated'
@@ -74,6 +76,26 @@ describe('Series', () => {
 
       expect(series.data.cast).toHaveLength(1)
     })
+
+    it('keeps each relation once, by id, in first-occurrence order', () => {
+      const comedy = buildGenre({ name: new GenreName('Comedy') })
+      const drama = buildGenre()
+      const actor = buildPerson()
+      const company = buildCompany()
+
+      const series = buildSeries({
+        genres: [comedy, drama, Genre.restore(comedy.data)],
+        cast: [actor, Person.restore(actor.data)],
+        directors: [actor, actor],
+        productionCompanies: [company, company],
+      })
+
+      expect(series.data.genres.map((g) => g.id)).toEqual([comedy.id, drama.id])
+      expect(series.data.genres[0]).toBe(comedy)
+      expect(series.data.cast.map((p) => p.id)).toEqual([actor.id])
+      expect(series.data.directors.map((p) => p.id)).toEqual([actor.id])
+      expect(series.data.productionCompanies.map((c) => c.id)).toEqual([company.id])
+    })
   })
 
   describe('restore', () => {
@@ -138,6 +160,29 @@ describe('Series', () => {
       expect(series.data.cast.map((p) => p.id)).toEqual([cast[0].id])
       expect(series.data.directors.map((p) => p.id)).toEqual([directors[0].id])
       expect(series.data.productionCompanies.map((c) => c.id)).toEqual([productionCompanies[0].id])
+    })
+
+    it('keeps each relation once, by id, in first-occurrence order', () => {
+      const series = Series.restore(buildProps())
+      const comedy = buildGenre({ name: new GenreName('Comedy') })
+      const drama = buildGenre()
+      const actor = buildPerson()
+      const company = buildCompany()
+
+      series.update(
+        buildReplacement({
+          genres: [comedy, drama, Genre.restore(comedy.data)],
+          cast: [actor, actor],
+          directors: [actor, Person.restore(actor.data)],
+          productionCompanies: [company, company],
+        })
+      )
+
+      expect(series.data.genres.map((g) => g.id)).toEqual([comedy.id, drama.id])
+      expect(series.data.genres[0]).toBe(comedy)
+      expect(series.data.cast.map((p) => p.id)).toEqual([actor.id])
+      expect(series.data.directors.map((p) => p.id)).toEqual([actor.id])
+      expect(series.data.productionCompanies.map((c) => c.id)).toEqual([company.id])
     })
 
     it('ignores an id or timestamps carried by a wider argument', () => {
@@ -265,6 +310,30 @@ describe('Series', () => {
       expect(events[0].eventName).toBe('catalog.series.deleted')
       expect(events[0].aggregateId).toBe('series-1')
       expect(events[0].payload).toStrictEqual({ id: 'series-1' })
+    })
+
+    it('carries each relation once when the input repeats it', () => {
+      const series = Series.restore(buildProps())
+      const genre = buildGenre()
+      const company = buildCompany()
+
+      series.update(
+        buildReplacement({
+          genres: [genre, Genre.restore(genre.data)],
+          cast: [],
+          directors: [],
+          productionCompanies: [company, company],
+        })
+      )
+
+      const [event] = series.pullDomainEvents()
+
+      expect(event.payload).toMatchObject({
+        genres: [{ id: genre.id, name: 'Drama' }],
+        cast: [],
+        directors: [],
+        productionCompanies: [{ id: company.id, name: 'A24' }],
+      })
     })
 
     it('never gives two events the same id', () => {

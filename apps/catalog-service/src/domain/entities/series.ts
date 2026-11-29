@@ -4,6 +4,7 @@ import { SeriesDeleted } from '../events/seriesDeleted'
 import { SeriesUpdated } from '../events/seriesUpdated'
 import { snapshotRelations } from '../snapshots/relationsSnapshot'
 import { SeriesSnapshot } from '../snapshots/seriesSnapshot'
+import { uniqueRelations } from '../shared/relations'
 import { LanguageCode } from '../value-objects/languageCode'
 import { Title } from '../value-objects/title'
 import { Company } from './company'
@@ -19,7 +20,9 @@ export interface SeriesProps extends EntityProps {
   posterPath: string | null
   backdropPath: string | null
   // readonly at the type level: external readers (via `data`) cannot mutate
-  // the collections; create() and update() store copies instead.
+  // the collections. create() and update() store deduplicated copies (one
+  // entry per id, first occurrence kept); restore() trusts persistence,
+  // whose composite keys already forbid repeats.
   genres: readonly Genre[]
   cast: readonly Person[]
   directors: readonly Person[]
@@ -44,10 +47,7 @@ export class Series extends AggregateRoot<SeriesProps> {
       createdAt: new Date(),
       updatedAt: new Date(),
       ...props,
-      genres: [...props.genres],
-      cast: [...props.cast],
-      directors: [...props.directors],
-      productionCompanies: [...props.productionCompanies],
+      ...uniqueRelations(props),
     })
 
     series.addDomainEvent(new SeriesCreated(series.snapshot()))
@@ -69,6 +69,8 @@ export class Series extends AggregateRoot<SeriesProps> {
    * state, so a redundant event is harmless.
    */
   update(props: UpdateSeriesProps): void {
+    const relations = uniqueRelations(props)
+
     this.props.title = props.title
     this.props.overview = props.overview
     this.props.firstAirDate = props.firstAirDate
@@ -76,10 +78,10 @@ export class Series extends AggregateRoot<SeriesProps> {
     this.props.originalLanguage = props.originalLanguage
     this.props.posterPath = props.posterPath
     this.props.backdropPath = props.backdropPath
-    this.props.genres = [...props.genres]
-    this.props.cast = [...props.cast]
-    this.props.directors = [...props.directors]
-    this.props.productionCompanies = [...props.productionCompanies]
+    this.props.genres = relations.genres
+    this.props.cast = relations.cast
+    this.props.directors = relations.directors
+    this.props.productionCompanies = relations.productionCompanies
     this.touch()
 
     this.addDomainEvent(new SeriesUpdated(this.snapshot()))

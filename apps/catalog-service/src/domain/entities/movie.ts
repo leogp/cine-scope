@@ -4,6 +4,7 @@ import { MovieDeleted } from '../events/movieDeleted'
 import { MovieUpdated } from '../events/movieUpdated'
 import { MovieSnapshot } from '../snapshots/movieSnapshot'
 import { snapshotRelations } from '../snapshots/relationsSnapshot'
+import { uniqueRelations } from '../shared/relations'
 import { LanguageCode } from '../value-objects/languageCode'
 import { Title } from '../value-objects/title'
 import { Company } from './company'
@@ -20,7 +21,9 @@ export interface MovieProps extends EntityProps {
   posterPath: string | null
   backdropPath: string | null
   // readonly at the type level: external readers (via `data`) cannot mutate
-  // the collections; create() and update() store copies instead.
+  // the collections. create() and update() store deduplicated copies (one
+  // entry per id, first occurrence kept); restore() trusts persistence,
+  // whose composite keys already forbid repeats.
   genres: readonly Genre[]
   cast: readonly Person[]
   directors: readonly Person[]
@@ -45,10 +48,7 @@ export class Movie extends AggregateRoot<MovieProps> {
       createdAt: new Date(),
       updatedAt: new Date(),
       ...props,
-      genres: [...props.genres],
-      cast: [...props.cast],
-      directors: [...props.directors],
-      productionCompanies: [...props.productionCompanies],
+      ...uniqueRelations(props),
     })
 
     movie.addDomainEvent(new MovieCreated(movie.snapshot()))
@@ -70,6 +70,8 @@ export class Movie extends AggregateRoot<MovieProps> {
    * state, so a redundant event is harmless.
    */
   update(props: UpdateMovieProps): void {
+    const relations = uniqueRelations(props)
+
     this.props.title = props.title
     this.props.overview = props.overview
     this.props.releaseDate = props.releaseDate
@@ -77,10 +79,10 @@ export class Movie extends AggregateRoot<MovieProps> {
     this.props.originalLanguage = props.originalLanguage
     this.props.posterPath = props.posterPath
     this.props.backdropPath = props.backdropPath
-    this.props.genres = [...props.genres]
-    this.props.cast = [...props.cast]
-    this.props.directors = [...props.directors]
-    this.props.productionCompanies = [...props.productionCompanies]
+    this.props.genres = relations.genres
+    this.props.cast = relations.cast
+    this.props.directors = relations.directors
+    this.props.productionCompanies = relations.productionCompanies
     this.touch()
 
     this.addDomainEvent(new MovieUpdated(this.snapshot()))
