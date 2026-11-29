@@ -118,7 +118,7 @@ describe('PrismaSeriesRepository', () => {
     expect(found!.data.productionCompanies.map((c) => c.id)).toEqual([company.id])
   })
 
-  // set* are full replacements, so the update path must clear the old join
+  // update() is a full replacement, so the save path must clear the old join
   // rows rather than accumulate them.
   it('replaces the join sets on a second save', async () => {
     // Distinct names: genres.name carries a unique index.
@@ -130,7 +130,7 @@ describe('PrismaSeriesRepository', () => {
     const series = buildSeries({ genres: [first] })
     await seriesRepository.save(series)
 
-    series.setGenres([second])
+    series.update({ ...series.data, genres: [second] })
     await seriesRepository.save(series)
 
     const found = await seriesRepository.findById(series.id)
@@ -138,21 +138,11 @@ describe('PrismaSeriesRepository', () => {
     expect(await prisma.seriesGenre.count()).toBe(1)
   })
 
-  it('dedupes repeated relation ids so the composite key holds', async () => {
-    const genre = buildGenre()
-    await genreRepository.save(genre)
-
-    const series = buildSeries({ genres: [genre, genre] })
-
-    await expect(seriesRepository.save(series)).resolves.toBeUndefined()
-    expect(await prisma.seriesGenre.count()).toBe(1)
-  })
-
   it('overwrites scalars on a second save without duplicating the row', async () => {
     const series = buildSeries()
     await seriesRepository.save(series)
 
-    series.changeTitle(new Title('Killing Eve'))
+    series.update({ ...series.data, title: new Title('Killing Eve') })
     await seriesRepository.save(series)
 
     const found = await seriesRepository.findById(series.id)
@@ -223,7 +213,7 @@ describe('PrismaSeriesRepository', () => {
     const series = buildSeries({ genres: [genre] })
     await seriesRepository.save(series)
 
-    await seriesRepository.delete(series.id)
+    await seriesRepository.delete(series)
 
     expect(await seriesRepository.findById(series.id)).toBeNull()
     expect(await prisma.seriesGenre.count()).toBe(0)

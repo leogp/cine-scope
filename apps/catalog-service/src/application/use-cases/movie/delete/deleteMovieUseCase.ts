@@ -8,12 +8,14 @@ export class DeleteMovieUseCase implements UseCase<DeleteMovieRequest, DeleteMov
   constructor(private readonly movieRepository: MovieRepository) {}
 
   async execute(request: DeleteMovieRequest): Promise<DeleteMovieResponse> {
-    const exists = await this.movieRepository.exists(request.id)
+    const movie = await this.movieRepository.findById(request.id)
 
-    if (!exists) {
+    if (!movie) {
       throw new MovieNotFoundError()
     }
 
-    await this.movieRepository.delete(request.id)
+    movie.delete()
+
+    await this.movieRepository.delete(movie)
   }
 }

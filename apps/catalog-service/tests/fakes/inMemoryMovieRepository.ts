@@ -34,7 +34,7 @@ export class InMemoryMovieRepository implements MovieRepository {
     return this.movies.has(id)
   }
 
-  async delete(id: string): Promise<void> {
-    this.movies.delete(id)
+  async delete(movie: Movie): Promise<void> {
+    this.movies.delete(movie.id)
   }
 }

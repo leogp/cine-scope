@@ -122,7 +122,7 @@ describe('PrismaMovieRepository', () => {
     expect(found!.data.genres[0].data.name.value).toBe('Drama')
   })
 
-  // set* are full replacements, so the update path must clear the old join
+  // update() is a full replacement, so the save path must clear the old join
   // rows rather than accumulate them.
   it('replaces the join sets on a second save', async () => {
     // Distinct names: genres.name carries a unique index.
@@ -134,7 +134,7 @@ describe('PrismaMovieRepository', () => {
     const movie = buildMovie({ genres: [first] })
     await movieRepository.save(movie)
 
-    movie.setGenres([second])
+    movie.update({ ...movie.data, genres: [second] })
     await movieRepository.save(movie)
 
     const found = await movieRepository.findById(movie.id)
@@ -142,22 +142,15 @@ describe('PrismaMovieRepository', () => {
     expect(await prisma.movieGenre.count()).toBe(1)
   })
 
-  it('dedupes repeated relation ids so the composite key holds', async () => {
-    const genre = buildGenre()
-    await genreRepository.save(genre)
-
-    const movie = buildMovie({ genres: [genre, genre] })
-
-    await expect(movieRepository.save(movie)).resolves.toBeUndefined()
-    expect(await prisma.movieGenre.count()).toBe(1)
-  })
-
   it('overwrites scalars on a second save without duplicating the row', async () => {
     const movie = buildMovie()
     await movieRepository.save(movie)
 
-    movie.changeTitle(new Title('Little Women'))
-    movie.changeDuration(Duration.create(135))
+    movie.update({
+      ...movie.data,
+      title: new Title('Little Women'),
+      duration: Duration.create(135),
+    })
     await movieRepository.save(movie)
 
     const found = await movieRepository.findById(movie.id)
@@ -229,7 +222,7 @@ describe('PrismaMovieRepository', () => {
     const movie = buildMovie({ genres: [genre] })
     await movieRepository.save(movie)
 
-    await movieRepository.delete(movie.id)
+    await movieRepository.delete(movie)
 
     expect(await movieRepository.findById(movie.id)).toBeNull()
     expect(await prisma.movieGenre.count()).toBe(0)

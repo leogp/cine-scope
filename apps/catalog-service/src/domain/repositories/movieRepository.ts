@@ -12,5 +12,8 @@ export interface MovieRepository {
 
   exists(id: string): Promise<boolean>
 
-  delete(id: string): Promise<void>
+  // Takes the aggregate rather than its id: deletion goes through
+  // movie.delete(), which records MovieDeleted for the repository to persist
+  // alongside the removal once the outbox exists.
+  delete(movie: Movie): Promise<void>
 }

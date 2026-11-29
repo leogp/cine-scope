@@ -34,7 +34,7 @@ export class InMemorySeriesRepository implements SeriesRepository {
     return this.series.has(id)
   }
 
-  async delete(id: string): Promise<void> {
-    this.series.delete(id)
+  async delete(series: Series): Promise<void> {
+    this.series.delete(series.id)
   }
 }

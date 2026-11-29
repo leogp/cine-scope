@@ -1,4 +1,10 @@
 import { AggregateRoot, EntityProps } from '@cinescope/shared/domain'
+import { SeriesCreated } from '../events/seriesCreated'
+import { SeriesDeleted } from '../events/seriesDeleted'
+import { SeriesUpdated } from '../events/seriesUpdated'
+import { snapshotRelations } from '../snapshots/relationsSnapshot'
+import { SeriesSnapshot } from '../snapshots/seriesSnapshot'
+import { uniqueRelations } from '../shared/relations'
 import { LanguageCode } from '../value-objects/languageCode'
 import { Title } from '../value-objects/title'
 import { Company } from './company'
@@ -14,7 +20,9 @@ export interface SeriesProps extends EntityProps {
   posterPath: string | null
   backdropPath: string | null
   // readonly at the type level: external readers (via `data`) cannot mutate
-  // the collections; the set methods reassign instead of pushing.
+  // the collections. create() and update() store deduplicated copies (one
+  // entry per id, first occurrence kept); restore() trusts persistence,
+  // whose composite keys already forbid repeats.
   genres: readonly Genre[]
   cast: readonly Person[]
   directors: readonly Person[]
@@ -25,76 +33,80 @@ export interface SeriesProps extends EntityProps {
 
 export type CreateSeriesProps = Omit<SeriesProps, 'id' | 'createdAt' | 'updatedAt'>
 
+/** Full replacement state (PUT semantics): the same fields as create. */
+export type UpdateSeriesProps = CreateSeriesProps
+
 export class Series extends AggregateRoot<SeriesProps> {
   private constructor(props: SeriesProps) {
     super(props)
   }
 
   static create(props: CreateSeriesProps): Series {
-    return new Series({
+    const series = new Series({
       id: crypto.randomUUID(),
       createdAt: new Date(),
       updatedAt: new Date(),
       ...props,
+      ...uniqueRelations(props),
     })
+
+    series.addDomainEvent(new SeriesCreated(series.snapshot()))
+
+    return series
   }
 
+  /** Rehydrates a persisted series; records no event. */
   static restore(props: SeriesProps): Series {
     return new Series(props)
   }
 
-  changeTitle(title: Title): void {
-    this.props.title = title
+  /**
+   * Replaces every field but the id and creation time. Fields are assigned
+   * one by one so that a wider argument (e.g. another series' `data`) cannot
+   * overwrite the identity or the timestamps.
+   *
+   * Records SeriesUpdated even when nothing changed: consumers upsert the full
+   * state, so a redundant event is harmless.
+   */
+  update(props: UpdateSeriesProps): void {
+    const relations = uniqueRelations(props)
+
+    this.props.title = props.title
+    this.props.overview = props.overview
+    this.props.firstAirDate = props.firstAirDate
+    this.props.lastAirDate = props.lastAirDate
+    this.props.originalLanguage = props.originalLanguage
+    this.props.posterPath = props.posterPath
+    this.props.backdropPath = props.backdropPath
+    this.props.genres = relations.genres
+    this.props.cast = relations.cast
+    this.props.directors = relations.directors
+    this.props.productionCompanies = relations.productionCompanies
     this.touch()
+
+    this.addDomainEvent(new SeriesUpdated(this.snapshot()))
   }
 
-  changeOverview(overview: string | null): void {
-    this.props.overview = overview
-    this.touch()
+  /** Records SeriesDeleted; removing the row is the repository's job. */
+  delete(): void {
+    this.addDomainEvent(new SeriesDeleted(this.id))
   }
 
-  changeFirstAirDate(firstAirDate: Date | null): void {
-    this.props.firstAirDate = firstAirDate
-    this.touch()
-  }
+  private snapshot(): SeriesSnapshot {
+    const { title, firstAirDate, lastAirDate, originalLanguage, createdAt, updatedAt } = this.props
 
-  changeLastAirDate(lastAirDate: Date | null): void {
-    this.props.lastAirDate = lastAirDate
-    this.touch()
-  }
-
-  changeOriginalLanguage(originalLanguage: LanguageCode): void {
-    this.props.originalLanguage = originalLanguage
-    this.touch()
-  }
-
-  changePosterPath(posterPath: string | null): void {
-    this.props.posterPath = posterPath
-    this.touch()
-  }
-
-  changeBackdropPath(backdropPath: string | null): void {
-    this.props.backdropPath = backdropPath
-    this.touch()
-  }
-
-  setGenres(genres: Genre[]): void {
-    this.props.genres = [...genres]
-    this.touch()
-  }
-
-  setCast(cast: Person[]): void {
-    this.props.cast = [...cast]
-    this.touch()
-  }
-
-  setDirectors(directors: Person[]): void {
-    this.props.directors = [...directors]
-    this.touch()
-  }
-
-  setProductionCompanies(companies: Company[]): void {
-    this.props.productionCompanies = [...companies]
-    this.touch()
+    return {
+      id: this.id,
+      title: title.value,
+      overview: this.props.overview,
+      firstAirDate: firstAirDate?.toISOString() ?? null,
+      lastAirDate: lastAirDate?.toISOString() ?? null,
+      originalLanguage: originalLanguage.value,
+      posterPath: this.props.posterPath,
+      backdropPath: this.props.backdropPath,
+      ...snapshotRelations(this.props),
+      createdAt: createdAt.toISOString(),
+      updatedAt: updatedAt.toISOString(),
+    }
   }
 }

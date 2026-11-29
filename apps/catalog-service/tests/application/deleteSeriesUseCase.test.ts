@@ -11,22 +11,26 @@ const makeSut = () => {
 }
 
 describe('DeleteSeriesUseCase', () => {
-  it('deletes an existing series', async () => {
+  it('loads the series and deletes it through the repository', async () => {
     const { useCase, seriesRepository } = makeSut()
 
     const series = buildSeries()
     await seriesRepository.save(series)
+    const deleteSpy = jest.spyOn(seriesRepository, 'delete')
 
     await useCase.execute({ id: series.id })
 
-    expect(await seriesRepository.exists(series.id)).toBe(false)
+    expect(deleteSpy).toHaveBeenCalledWith(series)
     expect(await seriesRepository.findById(series.id)).toBeNull()
   })
 
-  it('throws SeriesNotFoundError when the series is absent', async () => {
+  it('throws SeriesNotFoundError and deletes nothing when the series is absent', async () => {
     const { useCase, seriesRepository } = makeSut()
+    await seriesRepository.save(buildSeries())
+    const deleteSpy = jest.spyOn(seriesRepository, 'delete')
 
     await expect(useCase.execute({ id: 'missing' })).rejects.toThrow(SeriesNotFoundError)
-    expect(seriesRepository.size).toBe(0)
+    expect(deleteSpy).not.toHaveBeenCalled()
+    expect(seriesRepository.size).toBe(1)
   })
 })

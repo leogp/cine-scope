@@ -12,5 +12,8 @@ export interface SeriesRepository {
 
   exists(id: string): Promise<boolean>
 
-  delete(id: string): Promise<void>
+  // Takes the aggregate rather than its id: deletion goes through
+  // series.delete(), which records SeriesDeleted for the repository to
+  // persist alongside the removal once the outbox exists.
+  delete(series: Series): Promise<void>
 }

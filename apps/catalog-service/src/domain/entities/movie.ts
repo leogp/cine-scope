@@ -1,4 +1,10 @@
 import { AggregateRoot, EntityProps } from '@cinescope/shared/domain'
+import { MovieCreated } from '../events/movieCreated'
+import { MovieDeleted } from '../events/movieDeleted'
+import { MovieUpdated } from '../events/movieUpdated'
+import { MovieSnapshot } from '../snapshots/movieSnapshot'
+import { snapshotRelations } from '../snapshots/relationsSnapshot'
+import { uniqueRelations } from '../shared/relations'
 import { LanguageCode } from '../value-objects/languageCode'
 import { Title } from '../value-objects/title'
 import { Company } from './company'
@@ -15,7 +21,9 @@ export interface MovieProps extends EntityProps {
   posterPath: string | null
   backdropPath: string | null
   // readonly at the type level: external readers (via `data`) cannot mutate
-  // the collections; the add/remove methods reassign instead of pushing.
+  // the collections. create() and update() store deduplicated copies (one
+  // entry per id, first occurrence kept); restore() trusts persistence,
+  // whose composite keys already forbid repeats.
   genres: readonly Genre[]
   cast: readonly Person[]
   directors: readonly Person[]
@@ -26,112 +34,80 @@ export interface MovieProps extends EntityProps {
 
 export type CreateMovieProps = Omit<MovieProps, 'id' | 'createdAt' | 'updatedAt'>
 
+/** Full replacement state (PUT semantics): the same fields as create. */
+export type UpdateMovieProps = CreateMovieProps
+
 export class Movie extends AggregateRoot<MovieProps> {
   private constructor(props: MovieProps) {
     super(props)
   }
 
   static create(props: CreateMovieProps): Movie {
-    return new Movie({
+    const movie = new Movie({
       id: crypto.randomUUID(),
       createdAt: new Date(),
       updatedAt: new Date(),
       ...props,
+      ...uniqueRelations(props),
     })
+
+    movie.addDomainEvent(new MovieCreated(movie.snapshot()))
+
+    return movie
   }
 
+  /** Rehydrates a persisted movie; records no event. */
   static restore(props: MovieProps): Movie {
     return new Movie(props)
   }
 
-  changeTitle(title: Title): void {
-    this.props.title = title
+  /**
+   * Replaces every field but the id and creation time. Fields are assigned
+   * one by one so that a wider argument (e.g. another movie's `data`) cannot
+   * overwrite the identity or the timestamps.
+   *
+   * Records MovieUpdated even when nothing changed: consumers upsert the full
+   * state, so a redundant event is harmless.
+   */
+  update(props: UpdateMovieProps): void {
+    const relations = uniqueRelations(props)
+
+    this.props.title = props.title
+    this.props.overview = props.overview
+    this.props.releaseDate = props.releaseDate
+    this.props.duration = props.duration
+    this.props.originalLanguage = props.originalLanguage
+    this.props.posterPath = props.posterPath
+    this.props.backdropPath = props.backdropPath
+    this.props.genres = relations.genres
+    this.props.cast = relations.cast
+    this.props.directors = relations.directors
+    this.props.productionCompanies = relations.productionCompanies
     this.touch()
+
+    this.addDomainEvent(new MovieUpdated(this.snapshot()))
   }
 
-  changeOverview(overview: string | null): void {
-    this.props.overview = overview
-    this.touch()
+  /** Records MovieDeleted; removing the row is the repository's job. */
+  delete(): void {
+    this.addDomainEvent(new MovieDeleted(this.id))
   }
 
-  changeReleaseDate(releaseDate: Date | null): void {
-    this.props.releaseDate = releaseDate
-    this.touch()
-  }
+  private snapshot(): MovieSnapshot {
+    const { title, releaseDate, duration, originalLanguage, createdAt, updatedAt } = this.props
 
-  changeDuration(duration: Duration | null): void {
-    this.props.duration = duration
-    this.touch()
-  }
-
-  changeOriginalLanguage(originalLanguage: LanguageCode): void {
-    this.props.originalLanguage = originalLanguage
-    this.touch()
-  }
-
-  changePosterPath(posterPath: string | null): void {
-    this.props.posterPath = posterPath
-    this.touch()
-  }
-
-  changeBackdropPath(backdropPath: string | null): void {
-    this.props.backdropPath = backdropPath
-    this.touch()
-  }
-
-  setGenres(genres: Genre[]): void {
-    this.props.genres = [...genres]
-    this.touch()
-  }
-
-  setCast(cast: Person[]): void {
-    this.props.cast = [...cast]
-    this.touch()
-  }
-
-  setDirectors(directors: Person[]): void {
-    this.props.directors = [...directors]
-    this.touch()
-  }
-
-  setProductionCompanies(companies: Company[]): void {
-    this.props.productionCompanies = [...companies]
-    this.touch()
-  }
-
-  addGenre(genre: Genre): void {
-    if (this.props.genres.some((g) => g.equals(genre))) return
-
-    this.props.genres = [...this.props.genres, genre]
-    this.touch()
-  }
-
-  removeGenre(genreId: string): void {
-    this.props.genres = this.props.genres.filter((g) => g.id !== genreId)
-
-    this.touch()
-  }
-
-  addCastMember(person: Person): void {
-    if (this.props.cast.some((p) => p.equals(person))) return
-
-    this.props.cast = [...this.props.cast, person]
-    this.touch()
-  }
-
-  addDirector(person: Person): void {
-    if (this.props.directors.some((p) => p.equals(person))) return
-
-    this.props.directors = [...this.props.directors, person]
-    this.touch()
-  }
-
-  addProductionCompany(company: Company): void {
-    if (this.props.productionCompanies.some((c) => c.equals(company))) {
-      return
+    return {
+      id: this.id,
+      title: title.value,
+      overview: this.props.overview,
+      releaseDate: releaseDate?.toISOString() ?? null,
+      duration: duration?.value ?? null,
+      originalLanguage: originalLanguage.value,
+      posterPath: this.props.posterPath,
+      backdropPath: this.props.backdropPath,
+      ...snapshotRelations(this.props),
+      createdAt: createdAt.toISOString(),
+      updatedAt: updatedAt.toISOString(),
     }
-
-    this.props.productionCompanies = [...this.props.productionCompanies, company]
-    this.touch()
   }
 }

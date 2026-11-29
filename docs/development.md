@@ -154,7 +154,7 @@ Framework-level building blocks, published to the workspace as three subpath exp
 
 | Subpath                                 | Exports                                                                                                   |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `@cinescope/shared/domain`              | `Entity`, `AggregateRoot`, `ValueObject`, `DomainError`                                                   |
+| `@cinescope/shared/domain`              | `Entity`, `AggregateRoot`, `ValueObject`, `DomainError`, `DomainEvent`                                    |
 | `@cinescope/shared/application`         | `UseCase`, `PaginationParams`, `PaginatedResult`, `normalizePagination`, `buildPaginatedResult`           |
 | `@cinescope/shared/infrastructure/http` | Express plumbing: validators, error and 404 handlers, health routes, authentication and permission guards |
 

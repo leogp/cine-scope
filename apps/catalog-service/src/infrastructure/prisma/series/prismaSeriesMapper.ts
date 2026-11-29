@@ -45,10 +45,6 @@ export interface SeriesRelationWrites {
   productionCompanies: { companyId: string }[]
 }
 
-const uniqueIds = (entities: readonly { id: string }[]): string[] => [
-  ...new Set(entities.map((entity) => entity.id)),
-]
-
 export class PrismaSeriesMapper {
   static toDomain(row: SeriesRow): Series {
     return Series.restore({
@@ -95,17 +91,16 @@ export class PrismaSeriesMapper {
   }
 
   /**
-   * Join-row payloads for the four relations, deduped by id: `setGenres` and
-   * friends accept whatever the request supplied, and repeated ids would
-   * violate the join tables' composite primary keys.
+   * Join-row payloads for the four relations. The aggregate holds each
+   * relation once, so the rows respect the join tables' composite keys.
    */
   static toRelationWrites(series: Series): SeriesRelationWrites {
     return {
-      genres: uniqueIds(series.data.genres).map((genreId) => ({ genreId })),
-      cast: uniqueIds(series.data.cast).map((personId) => ({ personId })),
-      directors: uniqueIds(series.data.directors).map((personId) => ({ personId })),
-      productionCompanies: uniqueIds(series.data.productionCompanies).map((companyId) => ({
-        companyId,
+      genres: series.data.genres.map((genre) => ({ genreId: genre.id })),
+      cast: series.data.cast.map((person) => ({ personId: person.id })),
+      directors: series.data.directors.map((person) => ({ personId: person.id })),
+      productionCompanies: series.data.productionCompanies.map((company) => ({
+        companyId: company.id,
       })),
     }
   }

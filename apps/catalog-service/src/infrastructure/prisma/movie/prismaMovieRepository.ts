@@ -75,7 +75,7 @@ export class PrismaMovieRepository implements MovieRepository {
       update: {
         ...scalars,
         // Replace the join sets with the aggregate's current state — the
-        // set* methods are full replacements. deleteMany is implicitly scoped
+        // update() is a full replacement. deleteMany is implicitly scoped
         // to this movie's rows.
         genres: { deleteMany: {}, create: relations.genres },
         cast: { deleteMany: {}, create: relations.cast },
@@ -92,7 +92,7 @@ export class PrismaMovieRepository implements MovieRepository {
   }
 
   /** The join tables cascade on delete, so no manual cleanup is needed. */
-  async delete(id: string): Promise<void> {
-    await this.prisma.movie.delete({ where: { id } })
+  async delete(movie: Movie): Promise<void> {
+    await this.prisma.movie.delete({ where: { id: movie.id } })
   }
 }

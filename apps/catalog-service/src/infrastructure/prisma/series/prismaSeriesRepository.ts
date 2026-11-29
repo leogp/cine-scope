@@ -75,7 +75,7 @@ export class PrismaSeriesRepository implements SeriesRepository {
       update: {
         ...scalars,
         // Replace the join sets with the aggregate's current state — the
-        // set* methods are full replacements. deleteMany is implicitly scoped
+        // update() is a full replacement. deleteMany is implicitly scoped
         // to this series's rows.
         genres: { deleteMany: {}, create: relations.genres },
         cast: { deleteMany: {}, create: relations.cast },
@@ -92,7 +92,7 @@ export class PrismaSeriesRepository implements SeriesRepository {
   }
 
   /** The join tables cascade on delete, so no manual cleanup is needed. */
-  async delete(id: string): Promise<void> {
-    await this.prisma.series.delete({ where: { id } })
+  async delete(series: Series): Promise<void> {
+    await this.prisma.series.delete({ where: { id: series.id } })
   }
 }

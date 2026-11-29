@@ -9,8 +9,8 @@ export abstract class AggregateRoot<Props extends EntityProps> extends Entity<Pr
   }
 
   /**
-   * Returns the recorded events and clears the buffer, so callers can publish
-   * them after the aggregate has been persisted.
+   * Returns the recorded events, oldest first, and clears the buffer. Whoever
+   * persists the aggregate takes them from here.
    */
   pullDomainEvents(): DomainEvent[] {
     const events = [...this.domainEvents]
