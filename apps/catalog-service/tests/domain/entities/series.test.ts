@@ -1,4 +1,4 @@
-import { Series, SeriesProps } from '@catalog/domain/entities/series'
+import { Series, SeriesProps, UpdateSeriesProps } from '@catalog/domain/entities/series'
 import { LanguageCode } from '@catalog/domain/value-objects/languageCode'
 import { Title } from '@catalog/domain/value-objects/title'
 import { buildCompany, buildGenre, buildPerson, buildSeries } from '../../helpers/builders'
@@ -18,6 +18,21 @@ const buildProps = (overrides: Partial<SeriesProps> = {}): SeriesProps => ({
   productionCompanies: [],
   createdAt: new Date('2020-01-01T00:00:00Z'),
   updatedAt: new Date('2020-01-01T00:00:00Z'),
+  ...overrides,
+})
+
+const buildReplacement = (overrides: Partial<UpdateSeriesProps> = {}): UpdateSeriesProps => ({
+  title: new Title('Succession'),
+  overview: 'A media dynasty fights over its future.',
+  firstAirDate: new Date('2018-06-03T00:00:00.000Z'),
+  lastAirDate: new Date('2023-05-28T00:00:00.000Z'),
+  originalLanguage: new LanguageCode('fr'),
+  posterPath: '/succession.jpg',
+  backdropPath: '/succession-backdrop.jpg',
+  genres: [buildGenre()],
+  cast: [buildPerson()],
+  directors: [buildPerson()],
+  productionCompanies: [buildCompany()],
   ...overrides,
 })
 
@@ -45,6 +60,15 @@ describe('Series', () => {
       expect(series.data.title.value).toBe('The Bear')
       expect(series.data.createdAt).toBeInstanceOf(Date)
     })
+
+    it('stores a copy of the relation collections', () => {
+      const cast = [buildPerson()]
+      const series = buildSeries({ cast })
+
+      cast.push(buildPerson())
+
+      expect(series.data.cast).toHaveLength(1)
+    })
   })
 
   describe('restore', () => {
@@ -57,127 +81,73 @@ describe('Series', () => {
     })
   })
 
-  describe('changeTitle', () => {
-    it('replaces the title and refreshes updatedAt', () => {
+  describe('update', () => {
+    it('replaces every field but the id and createdAt', () => {
       const series = Series.restore(buildProps())
+      const replacement = buildReplacement()
 
-      series.changeTitle(new Title('Succession'))
+      series.update(replacement)
 
-      expect(series.data.title.value).toBe('Succession')
-      expect(series.data.updatedAt.getTime()).toBeGreaterThan(PAST)
-    })
-  })
-
-  describe('scalar mutations', () => {
-    it('changeOverview replaces the overview', () => {
-      const series = Series.restore(buildProps())
-
-      series.changeOverview('A woman navigating grief in London.')
-
-      expect(series.data.overview).toBe('A woman navigating grief in London.')
+      expect(series.data).toEqual({
+        ...replacement,
+        id: 'series-1',
+        createdAt: new Date('2020-01-01T00:00:00Z'),
+        updatedAt: expect.any(Date),
+      })
     })
 
-    it('changeFirstAirDate replaces the first air date', () => {
-      const series = Series.restore(buildProps())
+    it('clears nullable fields', () => {
+      const series = Series.restore(buildProps(buildReplacement()))
 
-      series.changeFirstAirDate(new Date('2016-07-21T00:00:00.000Z'))
-
-      expect(series.data.firstAirDate).toEqual(new Date('2016-07-21T00:00:00.000Z'))
-    })
-
-    it('changeLastAirDate accepts a null value', () => {
-      const series = Series.restore(
-        buildProps({ lastAirDate: new Date('2019-04-08T00:00:00.000Z') })
+      series.update(
+        buildReplacement({
+          overview: null,
+          firstAirDate: null,
+          lastAirDate: null,
+          posterPath: null,
+          backdropPath: null,
+        })
       )
 
-      series.changeLastAirDate(null)
-
+      expect(series.data.overview).toBeNull()
+      expect(series.data.firstAirDate).toBeNull()
       expect(series.data.lastAirDate).toBeNull()
+      expect(series.data.posterPath).toBeNull()
+      expect(series.data.backdropPath).toBeNull()
     })
 
-    it('changeOriginalLanguage replaces the language', () => {
+    it('stores a copy of every relation collection', () => {
       const series = Series.restore(buildProps())
-
-      series.changeOriginalLanguage(new LanguageCode('fr'))
-
-      expect(series.data.originalLanguage.value).toBe('fr')
-    })
-
-    it('changePosterPath replaces the poster path', () => {
-      const series = Series.restore(buildProps())
-
-      series.changePosterPath('/fleabag.jpg')
-
-      expect(series.data.posterPath).toBe('/fleabag.jpg')
-    })
-
-    it('changeBackdropPath replaces the backdrop path', () => {
-      const series = Series.restore(buildProps())
-
-      series.changeBackdropPath('/fleabag-backdrop.jpg')
-
-      expect(series.data.backdropPath).toBe('/fleabag-backdrop.jpg')
-    })
-  })
-
-  describe('relation setters', () => {
-    it('setGenres replaces the collection with a copy', () => {
-      const series = buildSeries({ genres: [buildGenre()] })
       const genres = [buildGenre()]
+      const cast = [buildPerson()]
+      const directors = [buildPerson()]
+      const productionCompanies = [buildCompany()]
 
-      series.setGenres(genres)
+      series.update(buildReplacement({ genres, cast, directors, productionCompanies }))
       genres.push(buildGenre())
+      cast.push(buildPerson())
+      directors.push(buildPerson())
+      productionCompanies.push(buildCompany())
 
       expect(series.data.genres.map((g) => g.id)).toEqual([genres[0].id])
-    })
-
-    it('setCast replaces the collection with a copy', () => {
-      const series = buildSeries({ cast: [buildPerson()] })
-      const cast = [buildPerson()]
-
-      series.setCast(cast)
-      cast.push(buildPerson())
-
       expect(series.data.cast.map((p) => p.id)).toEqual([cast[0].id])
-    })
-
-    it('setDirectors replaces the collection with a copy', () => {
-      const series = buildSeries({ directors: [buildPerson()] })
-      const directors = [buildPerson()]
-
-      series.setDirectors(directors)
-      directors.push(buildPerson())
-
       expect(series.data.directors.map((p) => p.id)).toEqual([directors[0].id])
+      expect(series.data.productionCompanies.map((c) => c.id)).toEqual([productionCompanies[0].id])
     })
 
-    it('setProductionCompanies replaces the collection with a copy', () => {
-      const series = buildSeries({ productionCompanies: [buildCompany()] })
-      const companies = [buildCompany()]
+    it('ignores an id or timestamps carried by a wider argument', () => {
+      const series = Series.restore(buildProps())
+      const other = Series.restore(buildProps({ id: 'series-2' }))
 
-      series.setProductionCompanies(companies)
-      companies.push(buildCompany())
+      series.update(other.data)
 
-      expect(series.data.productionCompanies.map((c) => c.id)).toEqual([companies[0].id])
+      expect(series.id).toBe('series-1')
     })
-  })
 
-  describe('updatedAt', () => {
-    it.each<[string, (series: Series) => void]>([
-      ['changeOverview', (series) => series.changeOverview('Overview')],
-      ['changeFirstAirDate', (series) => series.changeFirstAirDate(new Date())],
-      ['changeLastAirDate', (series) => series.changeLastAirDate(null)],
-      ['changeOriginalLanguage', (series) => series.changeOriginalLanguage(new LanguageCode('fr'))],
-      ['changePosterPath', (series) => series.changePosterPath('/poster.jpg')],
-      ['changeBackdropPath', (series) => series.changeBackdropPath(null)],
-      ['setGenres', (series) => series.setGenres([])],
-      ['setCast', (series) => series.setCast([])],
-      ['setDirectors', (series) => series.setDirectors([])],
-      ['setProductionCompanies', (series) => series.setProductionCompanies([])],
-    ])('%s advances updatedAt', (_method, mutate) => {
+    it('touches updatedAt', () => {
       const series = Series.restore(buildProps())
 
-      mutate(series)
+      series.update(buildReplacement())
 
       expect(series.data.updatedAt.getTime()).toBeGreaterThan(PAST)
     })

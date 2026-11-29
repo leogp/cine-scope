@@ -75,7 +75,7 @@ export class PrismaSeriesRepository implements SeriesRepository {
       update: {
         ...scalars,
         // Replace the join sets with the aggregate's current state — the
-        // set* methods are full replacements. deleteMany is implicitly scoped
+        // update() is a full replacement. deleteMany is implicitly scoped
         // to this series's rows.
         genres: { deleteMany: {}, create: relations.genres },
         cast: { deleteMany: {}, create: relations.cast },

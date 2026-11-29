@@ -95,8 +95,8 @@ export class PrismaSeriesMapper {
   }
 
   /**
-   * Join-row payloads for the four relations, deduped by id: `setGenres` and
-   * friends accept whatever the request supplied, and repeated ids would
+   * Join-row payloads for the four relations, deduped by id: `create` and
+   * `update` accept whatever the request supplied, and repeated ids would
    * violate the join tables' composite primary keys.
    */
   static toRelationWrites(series: Series): SeriesRelationWrites {

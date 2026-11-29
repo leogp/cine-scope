@@ -75,7 +75,7 @@ export class PrismaMovieRepository implements MovieRepository {
       update: {
         ...scalars,
         // Replace the join sets with the aggregate's current state — the
-        // set* methods are full replacements. deleteMany is implicitly scoped
+        // update() is a full replacement. deleteMany is implicitly scoped
         // to this movie's rows.
         genres: { deleteMany: {}, create: relations.genres },
         cast: { deleteMany: {}, create: relations.cast },

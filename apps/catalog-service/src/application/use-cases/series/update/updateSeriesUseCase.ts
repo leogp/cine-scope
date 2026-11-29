@@ -38,17 +38,19 @@ export class UpdateSeriesUseCase implements UseCase<UpdateSeriesRequest, UpdateS
       resolveByIds(request.companyIds, this.companyRepository, () => new CompanyNotFoundError()),
     ])
 
-    series.changeTitle(title)
-    series.changeOverview(request.overview)
-    series.changeFirstAirDate(request.firstAirDate)
-    series.changeLastAirDate(request.lastAirDate)
-    series.changeOriginalLanguage(originalLanguage)
-    series.changePosterPath(request.posterPath)
-    series.changeBackdropPath(request.backdropPath)
-    series.setGenres(genres)
-    series.setCast(cast)
-    series.setDirectors(directors)
-    series.setProductionCompanies(productionCompanies)
+    series.update({
+      title,
+      overview: request.overview,
+      firstAirDate: request.firstAirDate,
+      lastAirDate: request.lastAirDate,
+      originalLanguage,
+      posterPath: request.posterPath,
+      backdropPath: request.backdropPath,
+      genres,
+      cast,
+      directors,
+      productionCompanies,
+    })
 
     await this.seriesRepository.save(series)
 

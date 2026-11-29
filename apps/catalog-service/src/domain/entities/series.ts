@@ -14,7 +14,7 @@ export interface SeriesProps extends EntityProps {
   posterPath: string | null
   backdropPath: string | null
   // readonly at the type level: external readers (via `data`) cannot mutate
-  // the collections; the set methods reassign instead of pushing.
+  // the collections; create() and update() store copies instead.
   genres: readonly Genre[]
   cast: readonly Person[]
   directors: readonly Person[]
@@ -24,6 +24,9 @@ export interface SeriesProps extends EntityProps {
 }
 
 export type CreateSeriesProps = Omit<SeriesProps, 'id' | 'createdAt' | 'updatedAt'>
+
+/** Full replacement state (PUT semantics): the same fields as create. */
+export type UpdateSeriesProps = CreateSeriesProps
 
 export class Series extends AggregateRoot<SeriesProps> {
   private constructor(props: SeriesProps) {
@@ -36,6 +39,10 @@ export class Series extends AggregateRoot<SeriesProps> {
       createdAt: new Date(),
       updatedAt: new Date(),
       ...props,
+      genres: [...props.genres],
+      cast: [...props.cast],
+      directors: [...props.directors],
+      productionCompanies: [...props.productionCompanies],
     })
   }
 
@@ -43,58 +50,23 @@ export class Series extends AggregateRoot<SeriesProps> {
     return new Series(props)
   }
 
-  changeTitle(title: Title): void {
-    this.props.title = title
-    this.touch()
-  }
-
-  changeOverview(overview: string | null): void {
-    this.props.overview = overview
-    this.touch()
-  }
-
-  changeFirstAirDate(firstAirDate: Date | null): void {
-    this.props.firstAirDate = firstAirDate
-    this.touch()
-  }
-
-  changeLastAirDate(lastAirDate: Date | null): void {
-    this.props.lastAirDate = lastAirDate
-    this.touch()
-  }
-
-  changeOriginalLanguage(originalLanguage: LanguageCode): void {
-    this.props.originalLanguage = originalLanguage
-    this.touch()
-  }
-
-  changePosterPath(posterPath: string | null): void {
-    this.props.posterPath = posterPath
-    this.touch()
-  }
-
-  changeBackdropPath(backdropPath: string | null): void {
-    this.props.backdropPath = backdropPath
-    this.touch()
-  }
-
-  setGenres(genres: Genre[]): void {
-    this.props.genres = [...genres]
-    this.touch()
-  }
-
-  setCast(cast: Person[]): void {
-    this.props.cast = [...cast]
-    this.touch()
-  }
-
-  setDirectors(directors: Person[]): void {
-    this.props.directors = [...directors]
-    this.touch()
-  }
-
-  setProductionCompanies(companies: Company[]): void {
-    this.props.productionCompanies = [...companies]
+  /**
+   * Replaces every field but the id and creation time. Fields are assigned
+   * one by one so that a wider argument (e.g. another series' `data`) cannot
+   * overwrite the identity or the timestamps.
+   */
+  update(props: UpdateSeriesProps): void {
+    this.props.title = props.title
+    this.props.overview = props.overview
+    this.props.firstAirDate = props.firstAirDate
+    this.props.lastAirDate = props.lastAirDate
+    this.props.originalLanguage = props.originalLanguage
+    this.props.posterPath = props.posterPath
+    this.props.backdropPath = props.backdropPath
+    this.props.genres = [...props.genres]
+    this.props.cast = [...props.cast]
+    this.props.directors = [...props.directors]
+    this.props.productionCompanies = [...props.productionCompanies]
     this.touch()
   }
 }

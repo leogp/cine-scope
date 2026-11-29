@@ -40,17 +40,19 @@ export class UpdateMovieUseCase implements UseCase<UpdateMovieRequest, UpdateMov
       resolveByIds(request.companyIds, this.companyRepository, () => new CompanyNotFoundError()),
     ])
 
-    movie.changeTitle(title)
-    movie.changeOverview(request.overview)
-    movie.changeReleaseDate(request.releaseDate)
-    movie.changeDuration(duration)
-    movie.changeOriginalLanguage(originalLanguage)
-    movie.changePosterPath(request.posterPath)
-    movie.changeBackdropPath(request.backdropPath)
-    movie.setGenres(genres)
-    movie.setCast(cast)
-    movie.setDirectors(directors)
-    movie.setProductionCompanies(productionCompanies)
+    movie.update({
+      title,
+      overview: request.overview,
+      releaseDate: request.releaseDate,
+      duration,
+      originalLanguage,
+      posterPath: request.posterPath,
+      backdropPath: request.backdropPath,
+      genres,
+      cast,
+      directors,
+      productionCompanies,
+    })
 
     await this.movieRepository.save(movie)
 

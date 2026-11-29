@@ -1,8 +1,8 @@
-import { Movie, MovieProps } from '@catalog/domain/entities/movie'
+import { Movie, MovieProps, UpdateMovieProps } from '@catalog/domain/entities/movie'
 import { Duration } from '@catalog/domain/value-objects/duration'
 import { LanguageCode } from '@catalog/domain/value-objects/languageCode'
 import { Title } from '@catalog/domain/value-objects/title'
-import { buildGenre, buildMovie, buildPerson, buildCompany } from '../../helpers/builders'
+import { buildCompany, buildGenre, buildMovie, buildPerson } from '../../helpers/builders'
 
 const buildProps = (overrides: Partial<MovieProps> = {}): MovieProps => ({
   id: 'movie-1',
@@ -22,6 +22,21 @@ const buildProps = (overrides: Partial<MovieProps> = {}): MovieProps => ({
   ...overrides,
 })
 
+const buildReplacement = (overrides: Partial<UpdateMovieProps> = {}): UpdateMovieProps => ({
+  title: new Title('Little Women'),
+  overview: 'Four sisters come of age.',
+  releaseDate: new Date('2019-12-25T00:00:00.000Z'),
+  duration: Duration.create(135),
+  originalLanguage: new LanguageCode('fr'),
+  posterPath: '/little-women.jpg',
+  backdropPath: '/little-women-backdrop.jpg',
+  genres: [buildGenre()],
+  cast: [buildPerson()],
+  directors: [buildPerson()],
+  productionCompanies: [buildCompany()],
+  ...overrides,
+})
+
 const PAST = new Date('2020-01-01T00:00:00Z').getTime()
 
 describe('Movie', () => {
@@ -33,6 +48,15 @@ describe('Movie', () => {
       expect(movie.id).not.toBe('')
       expect(movie.data.createdAt).toBeInstanceOf(Date)
       expect(movie.data.title.value).toBe('Lady Bird')
+    })
+
+    it('stores a copy of the relation collections', () => {
+      const genres = [buildGenre()]
+      const movie = buildMovie({ genres })
+
+      genres.push(buildGenre())
+
+      expect(movie.data.genres).toHaveLength(1)
     })
   })
 
@@ -47,120 +71,65 @@ describe('Movie', () => {
     })
   })
 
-  describe('scalar mutations', () => {
-    it('changeTitle replaces the title and touches updatedAt', () => {
+  describe('update', () => {
+    it('replaces every field but the id and createdAt', () => {
       const movie = Movie.restore(buildProps())
+      const replacement = buildReplacement()
 
-      movie.changeTitle(new Title('Little Women'))
+      movie.update(replacement)
 
-      expect(movie.data.title.value).toBe('Little Women')
-      expect(movie.data.updatedAt.getTime()).toBeGreaterThan(PAST)
+      expect(movie.data).toEqual({
+        ...replacement,
+        id: 'movie-1',
+        createdAt: new Date('2020-01-01T00:00:00Z'),
+        updatedAt: expect.any(Date),
+      })
     })
 
-    it('changeDuration accepts a null value', () => {
-      const movie = Movie.restore(buildProps({ duration: Duration.create(94) }))
+    it('clears nullable fields', () => {
+      const movie = Movie.restore(buildProps(buildReplacement()))
 
-      movie.changeDuration(null)
+      movie.update(
+        buildReplacement({
+          overview: null,
+          releaseDate: null,
+          duration: null,
+          posterPath: null,
+          backdropPath: null,
+        })
+      )
 
+      expect(movie.data.overview).toBeNull()
+      expect(movie.data.releaseDate).toBeNull()
       expect(movie.data.duration).toBeNull()
+      expect(movie.data.posterPath).toBeNull()
+      expect(movie.data.backdropPath).toBeNull()
     })
 
-    it('changeOverview updates the overview', () => {
+    it('stores a copy of the relation collections', () => {
       const movie = Movie.restore(buildProps())
-
-      movie.changeOverview('A coming-of-age story.')
-
-      expect(movie.data.overview).toBe('A coming-of-age story.')
-    })
-  })
-
-  describe('genres', () => {
-    it('setGenres replaces the collection with a copy', () => {
-      const movie = buildMovie()
       const genres = [buildGenre()]
 
-      movie.setGenres(genres)
+      movie.update(buildReplacement({ genres }))
       genres.push(buildGenre())
 
       expect(movie.data.genres).toHaveLength(1)
     })
 
-    it('addGenre appends a new genre', () => {
-      const movie = buildMovie()
+    it('ignores an id or timestamps carried by a wider argument', () => {
+      const movie = Movie.restore(buildProps())
+      const other = Movie.restore(buildProps({ id: 'movie-2' }))
 
-      movie.addGenre(buildGenre())
+      movie.update(other.data)
 
-      expect(movie.data.genres).toHaveLength(1)
+      expect(movie.id).toBe('movie-1')
     })
 
-    it('addGenre ignores a genre already present (by identity)', () => {
-      const movie = buildMovie()
-      const genre = buildGenre()
-
-      movie.addGenre(genre)
-      movie.addGenre(genre)
-
-      expect(movie.data.genres).toHaveLength(1)
-    })
-
-    it('removeGenre removes the genre with the matching id', () => {
-      const genre = buildGenre()
-      const movie = buildMovie({ genres: [genre] })
-
-      movie.removeGenre(genre.id)
-
-      expect(movie.data.genres).toHaveLength(0)
-    })
-
-    it('removeGenre leaves other genres untouched', () => {
-      const kept = buildGenre()
-      const removed = buildGenre()
-      const movie = buildMovie({ genres: [kept, removed] })
-
-      movie.removeGenre(removed.id)
-
-      expect(movie.data.genres).toHaveLength(1)
-      expect(movie.data.genres[0].id).toBe(kept.id)
-    })
-  })
-
-  describe('cast, directors and production companies', () => {
-    it('addCastMember de-duplicates by identity', () => {
-      const movie = buildMovie()
-      const person = buildPerson()
-
-      movie.addCastMember(person)
-      movie.addCastMember(person)
-
-      expect(movie.data.cast).toHaveLength(1)
-    })
-
-    it('addDirector de-duplicates by identity', () => {
-      const movie = buildMovie()
-      const director = buildPerson()
-
-      movie.addDirector(director)
-      movie.addDirector(director)
-
-      expect(movie.data.directors).toHaveLength(1)
-    })
-
-    it('addProductionCompany de-duplicates by identity', () => {
-      const movie = buildMovie()
-      const company = buildCompany()
-
-      movie.addProductionCompany(company)
-      movie.addProductionCompany(company)
-
-      expect(movie.data.productionCompanies).toHaveLength(1)
-    })
-
-    it('setCast replaces the collection and touches updatedAt', () => {
+    it('touches updatedAt', () => {
       const movie = Movie.restore(buildProps())
 
-      movie.setCast([buildPerson()])
+      movie.update(buildReplacement())
 
-      expect(movie.data.cast).toHaveLength(1)
       expect(movie.data.updatedAt.getTime()).toBeGreaterThan(PAST)
     })
   })

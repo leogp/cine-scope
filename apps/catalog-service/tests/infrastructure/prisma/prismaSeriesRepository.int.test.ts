@@ -118,7 +118,7 @@ describe('PrismaSeriesRepository', () => {
     expect(found!.data.productionCompanies.map((c) => c.id)).toEqual([company.id])
   })
 
-  // set* are full replacements, so the update path must clear the old join
+  // update() is a full replacement, so the save path must clear the old join
   // rows rather than accumulate them.
   it('replaces the join sets on a second save', async () => {
     // Distinct names: genres.name carries a unique index.
@@ -130,7 +130,7 @@ describe('PrismaSeriesRepository', () => {
     const series = buildSeries({ genres: [first] })
     await seriesRepository.save(series)
 
-    series.setGenres([second])
+    series.update({ ...series.data, genres: [second] })
     await seriesRepository.save(series)
 
     const found = await seriesRepository.findById(series.id)
@@ -152,7 +152,7 @@ describe('PrismaSeriesRepository', () => {
     const series = buildSeries()
     await seriesRepository.save(series)
 
-    series.changeTitle(new Title('Killing Eve'))
+    series.update({ ...series.data, title: new Title('Killing Eve') })
     await seriesRepository.save(series)
 
     const found = await seriesRepository.findById(series.id)

@@ -96,8 +96,8 @@ export class PrismaMovieMapper {
   }
 
   /**
-   * Join-row payloads for the four relations, deduped by id: `setGenres` and
-   * friends accept whatever the request supplied, and repeated ids would
+   * Join-row payloads for the four relations, deduped by id: `create` and
+   * `update` accept whatever the request supplied, and repeated ids would
    * violate the join tables' composite primary keys.
    */
   static toRelationWrites(movie: Movie): MovieRelationWrites {
