@@ -1,4 +1,9 @@
 import { AggregateRoot, EntityProps } from '@cinescope/shared/domain'
+import { SeriesCreated } from '../events/seriesCreated'
+import { SeriesDeleted } from '../events/seriesDeleted'
+import { SeriesUpdated } from '../events/seriesUpdated'
+import { snapshotRelations } from '../snapshots/relationsSnapshot'
+import { SeriesSnapshot } from '../snapshots/seriesSnapshot'
 import { LanguageCode } from '../value-objects/languageCode'
 import { Title } from '../value-objects/title'
 import { Company } from './company'
@@ -34,7 +39,7 @@ export class Series extends AggregateRoot<SeriesProps> {
   }
 
   static create(props: CreateSeriesProps): Series {
-    return new Series({
+    const series = new Series({
       id: crypto.randomUUID(),
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -44,8 +49,13 @@ export class Series extends AggregateRoot<SeriesProps> {
       directors: [...props.directors],
       productionCompanies: [...props.productionCompanies],
     })
+
+    series.addDomainEvent(new SeriesCreated(series.snapshot()))
+
+    return series
   }
 
+  /** Rehydrates a persisted series; records no event. */
   static restore(props: SeriesProps): Series {
     return new Series(props)
   }
@@ -54,6 +64,9 @@ export class Series extends AggregateRoot<SeriesProps> {
    * Replaces every field but the id and creation time. Fields are assigned
    * one by one so that a wider argument (e.g. another series' `data`) cannot
    * overwrite the identity or the timestamps.
+   *
+   * Records SeriesUpdated even when nothing changed: consumers upsert the full
+   * state, so a redundant event is harmless.
    */
   update(props: UpdateSeriesProps): void {
     this.props.title = props.title
@@ -68,5 +81,30 @@ export class Series extends AggregateRoot<SeriesProps> {
     this.props.directors = [...props.directors]
     this.props.productionCompanies = [...props.productionCompanies]
     this.touch()
+
+    this.addDomainEvent(new SeriesUpdated(this.snapshot()))
+  }
+
+  /** Records SeriesDeleted; removing the row is the repository's job. */
+  delete(): void {
+    this.addDomainEvent(new SeriesDeleted(this.id))
+  }
+
+  private snapshot(): SeriesSnapshot {
+    const { title, firstAirDate, lastAirDate, originalLanguage, createdAt, updatedAt } = this.props
+
+    return {
+      id: this.id,
+      title: title.value,
+      overview: this.props.overview,
+      firstAirDate: firstAirDate?.toISOString() ?? null,
+      lastAirDate: lastAirDate?.toISOString() ?? null,
+      originalLanguage: originalLanguage.value,
+      posterPath: this.props.posterPath,
+      backdropPath: this.props.backdropPath,
+      ...snapshotRelations(this.props),
+      createdAt: createdAt.toISOString(),
+      updatedAt: updatedAt.toISOString(),
+    }
   }
 }

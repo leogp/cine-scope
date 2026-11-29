@@ -8,12 +8,14 @@ export class DeleteSeriesUseCase implements UseCase<DeleteSeriesRequest, DeleteS
   constructor(private readonly seriesRepository: SeriesRepository) {}
 
   async execute(request: DeleteSeriesRequest): Promise<DeleteSeriesResponse> {
-    const exists = await this.seriesRepository.exists(request.id)
+    const series = await this.seriesRepository.findById(request.id)
 
-    if (!exists) {
+    if (!series) {
       throw new SeriesNotFoundError()
     }
 
-    await this.seriesRepository.delete(request.id)
+    series.delete()
+
+    await this.seriesRepository.delete(series)
   }
 }

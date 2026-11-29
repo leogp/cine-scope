@@ -92,7 +92,7 @@ export class PrismaSeriesRepository implements SeriesRepository {
   }
 
   /** The join tables cascade on delete, so no manual cleanup is needed. */
-  async delete(id: string): Promise<void> {
-    await this.prisma.series.delete({ where: { id } })
+  async delete(series: Series): Promise<void> {
+    await this.prisma.series.delete({ where: { id: series.id } })
   }
 }

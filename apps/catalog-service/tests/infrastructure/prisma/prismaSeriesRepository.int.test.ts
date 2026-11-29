@@ -223,7 +223,7 @@ describe('PrismaSeriesRepository', () => {
     const series = buildSeries({ genres: [genre] })
     await seriesRepository.save(series)
 
-    await seriesRepository.delete(series.id)
+    await seriesRepository.delete(series)
 
     expect(await seriesRepository.findById(series.id)).toBeNull()
     expect(await prisma.seriesGenre.count()).toBe(0)
